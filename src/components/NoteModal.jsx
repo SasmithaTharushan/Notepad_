@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Tag, Check, Sparkles, Eye, Edit3, Palette } from 'lucide-react';
+import { X, Check, Sparkles, Eye, Edit3 } from 'lucide-react';
+import Markdown from 'react-markdown';
+import { readDraft, writeDraft, clearDraft } from '../utils/drafts';
 
 const CATEGORIES = ["General", "Work", "Personal", "Study", "Ideas"];
 const COLORS = [
@@ -10,7 +12,7 @@ const COLORS = [
   { id: 'rose', name: 'Rose', dot: 'bg-rose-500' },
 ];
 
-export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
+export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState('General');
@@ -18,6 +20,9 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [pinned, setPinned] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [draftState, setDraftState] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const noteId = editingNote?.id;
 
   useEffect(() => {
     if (editingNote) {
@@ -36,7 +41,24 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
       setPinned(false);
     }
     setPreviewMode(false);
-  }, [editingNote, isOpen]);
+    setDirty(false);
+    setDraftState('');
+    const draft = isOpen ? readDraft(owner, editingNote?.id) : null;
+    if (draft) {
+      setTitle(draft.title);
+      setContent(draft.content);
+      setDraftState('Unsaved draft restored');
+    }
+  }, [editingNote, isOpen, owner]);
+
+  useEffect(() => {
+    if (!isOpen || !dirty) return;
+    setDraftState('Saving draft…');
+    const timer = setTimeout(() => {
+      setDraftState(writeDraft(owner, noteId, { title, content }) ? 'Draft saved on this device' : 'Draft could not be saved');
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [title, content, dirty, isOpen, owner, noteId]);
 
   if (!isOpen) return null;
 
@@ -53,6 +75,18 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
       date,
       pinned
     });
+    clearDraft(owner, noteId);
+    onClose();
+  };
+
+  // Closing keeps the draft; Cancel throws it away on purpose.
+  const handleClose = () => {
+    if (dirty) writeDraft(owner, noteId, { title, content });
+    onClose();
+  };
+
+  const handleDiscard = () => {
+    clearDraft(owner, noteId);
     onClose();
   };
 
@@ -75,6 +109,7 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
               </h2>
               <p className="text-[11px] text-slate-400">
                 {wordCount} words · {charCount} characters
+                {draftState && <span role="status"> · {draftState}</span>}
               </p>
             </div>
           </div>
@@ -109,7 +144,9 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
             </div>
 
             <button
-              onClick={onClose}
+              type="button"
+              aria-label="Close"
+              onClick={handleClose}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               <X className="w-5 h-5" />
@@ -130,7 +167,7 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
               required
               placeholder="e.g. Project Plan, Meeting Minutes, Research Ideas..."
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => { setTitle(e.target.value); setDirty(true); }}
               className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-semibold text-sm transition"
             />
           </div>
@@ -178,6 +215,8 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
                       color === c.id ? 'ring-2 ring-offset-2 ring-slate-800 dark:ring-white scale-110' : 'opacity-70 hover:opacity-100'
                     }`}
                     title={c.name}
+                    aria-label={`${c.name} accent`}
+                    aria-pressed={color === c.id}
                   />
                 ))}
               </div>
@@ -191,15 +230,16 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
             </label>
             
             {previewMode ? (
-              <div className="w-full min-h-[220px] p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm whitespace-pre-wrap leading-relaxed">
-                {content || <span className="text-slate-400 italic">No content to preview...</span>}
+              <div className="w-full min-h-[220px] p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm leading-relaxed markdown-body">
+                {content ? <Markdown>{content}</Markdown> : <span className="text-slate-400 italic">No content to preview...</span>}
               </div>
             ) : (
               <textarea
                 rows={9}
-                placeholder="Write or paste your notes here..."
+                aria-label="Content"
+                placeholder="Write here. Markdown works: # heading, **bold**, - list"
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => { setContent(e.target.value); setDirty(true); }}
                 className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 text-sm leading-relaxed transition resize-none font-normal"
               />
             )}
@@ -220,7 +260,7 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote }) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleDiscard}
                 className="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition"
               >
                 Cancel

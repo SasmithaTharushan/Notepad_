@@ -11,6 +11,10 @@ import {
 } from 'firebase/auth';
 import { 
   getFirestore, 
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  setDoc,
   collection, 
   addDoc, 
   updateDoc, 
@@ -56,7 +60,13 @@ if (isFirebaseConfigured) {
   try {
     app = getApps().length === 0 ? initializeApp(config) : getApps()[0];
     auth = getAuth(app);
-    db = getFirestore(app);
+    try {
+      // Keep a copy of notes on the device so they can be read and edited offline.
+      db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    } catch (err) {
+      console.warn('Offline cache unavailable:', err);
+      db = getFirestore(app);
+    }
     googleProvider = new GoogleAuthProvider();
   } catch (err) {
     console.warn("Firebase initialization error, fallback enabled:", err);
@@ -76,6 +86,7 @@ export {
   updateProfile,
   collection, 
   addDoc, 
+  setDoc,
   updateDoc, 
   deleteDoc, 
   doc, 

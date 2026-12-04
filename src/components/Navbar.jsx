@@ -87,6 +87,7 @@ export default function Navbar({
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
                 title="Grid view"
+                aria-label="Grid view"
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
@@ -98,6 +99,7 @@ export default function Navbar({
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
                 title="Table view (Original NetBeans style)"
+                aria-label="Table view (Original NetBeans style)"
               >
                 <TableIcon className="w-4 h-4" />
               </button>
@@ -108,6 +110,7 @@ export default function Navbar({
               onClick={onExportAll}
               className="hidden lg:flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               title="Export all notes to PDF"
+              aria-label="Export all notes to PDF"
             >
               <FileDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>Report PDF</span>
@@ -127,6 +130,7 @@ export default function Navbar({
               onClick={() => setDarkMode(!darkMode)}
               className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               title="Toggle color theme"
+              aria-label="Toggle color theme"
             >
               {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
@@ -143,6 +147,7 @@ export default function Navbar({
                 onClick={onLogout}
                 className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition"
                 title="Log out"
+                aria-label="Log out"
               >
                 <LogOut className="w-4 h-4" />
               </button>

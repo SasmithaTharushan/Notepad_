@@ -31,6 +31,7 @@ export default function NoteTable({ notes, onEdit, onDelete, onTogglePin }) {
                 <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={() => onTogglePin(note)}
+                    aria-label={note.pinned ? 'Unpin note' : 'Pin note to top'}
                     className={`p-1 rounded ${note.pinned ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600 hover:text-amber-500'}`}
                   >
                     <Pin className={`w-3.5 h-3.5 ${note.pinned ? 'fill-amber-500' : ''}`} />
@@ -61,6 +62,7 @@ export default function NoteTable({ notes, onEdit, onDelete, onTogglePin }) {
                       onClick={() => exportSingleNotePDF(note)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
                       title="Download PDF document"
+                      aria-label="Download PDF document"
                     >
                       <FileDown className="w-3.5 h-3.5" />
                     </button>
@@ -68,6 +70,7 @@ export default function NoteTable({ notes, onEdit, onDelete, onTogglePin }) {
                       onClick={() => onEdit(note)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
                       title="Edit note"
+                      aria-label="Edit note"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -75,6 +78,7 @@ export default function NoteTable({ notes, onEdit, onDelete, onTogglePin }) {
                       onClick={() => onDelete(note.id)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                       title="Delete note"
+                      aria-label="Delete note"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

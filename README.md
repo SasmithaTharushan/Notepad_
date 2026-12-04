@@ -7,9 +7,9 @@
 ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 
-**A modern, distraction-free document and note-taking workspace designed for speed, clarity, and real-time collaboration.**
+**A modern, distraction-free document and note-taking workspace designed for speed and clarity, with your notes in sync across your devices.**
 
-[Explore Live Demo](https://racing-cerulean-1kz638g.tmp.now) · [Report Bug](https://github.com/SasmithaTharushan/Notepad_/issues) · [Request Feature](https://github.com/SasmithaTharushan/Notepad_/issues)
+[Explore Live Demo](https://notepad-sasa.vercel.app) · [Report Bug](https://github.com/SasmithaTharushan/Notepad_/issues) · [Request Feature](https://github.com/SasmithaTharushan/Notepad_/issues)
 
 </div>
 
@@ -51,6 +51,14 @@
 
 ---
 
+### ✍️ Writing Safety Net
+- **Markdown**: preview formatted notes, import `.md` or `.txt` files, and export any note as Markdown.
+- **Drafts**: unsaved text is kept on the device and restored if the editor closes.
+- **Undo**: a deleted note can be brought back straight away.
+- **Offline**: signed-in notes are cached on the device and sync when the connection returns (the app itself must already be open).
+
+---
+
 ## Tech Stack
 
 - **Frontend Core**: React 18, Vite
@@ -66,6 +74,10 @@
 ### Prerequisites
 - Node.js (v18 or higher)
 - npm or yarn
+
+### Security rules
+
+Each user can only reach their own notes. Publish the rules in `firestore.rules` from the Firebase console (Firestore → Rules) or with `firebase deploy --only firestore:rules`.
 
 ### Quick Setup
 
@@ -105,6 +117,4 @@ Notepad_/
 
 ---
 
-## License
 
-Distributed under the MIT License. See `LICENSE` for more information.

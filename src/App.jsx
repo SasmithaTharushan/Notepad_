@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar';
 import StatsBar from './components/StatsBar';
 import NoteCard from './components/NoteCard';
@@ -7,6 +7,8 @@ import NoteModal from './components/NoteModal';
 import AuthModal from './components/AuthModal';
 import FirebaseConfigModal from './components/FirebaseConfigModal';
 import { exportAllNotesPDF } from './utils/pdfExport';
+import Toast from './components/Toast';
+import { fromMarkdown, MAX_IMPORT_BYTES } from './utils/markdown';
 import { 
   auth, 
   db, 
@@ -20,6 +22,7 @@ import {
   updateProfile,
   collection, 
   addDoc, 
+  setDoc,
   updateDoc, 
   deleteDoc, 
   doc, 
@@ -28,7 +31,7 @@ import {
   orderBy, 
   onSnapshot 
 } from './firebase';
-import { Plus, BookOpen, Search, Flame } from 'lucide-react';
+import { Plus, BookOpen, Upload } from 'lucide-react';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -45,7 +48,15 @@ export default function App() {
 
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [editingNote, setEditingNote] = useState(null);
-  const [isFirebaseModalOpen, setIsFirebaseModalOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  const importInput = useRef(null);
+  // Offline, Firestore applies a write locally at once and only settles later, so nothing waits on it.
+  const reportWrite = (promise) =>
+    promise.catch((error) => {
+      console.error('Save failed:', error);
+      setToast({ message: 'That change could not be saved. Check your connection and sign-in.' });
+    });
 
   // Sync dark mode class
   useEffect(() => {
@@ -235,20 +246,21 @@ export default function App() {
         // Update
         const docRef = doc(db, 'notes', noteData.id);
         const { id, ...dataToUpdate } = noteData;
-        await updateDoc(docRef, dataToUpdate);
+        reportWrite(updateDoc(docRef, dataToUpdate));
       } else {
         // Add new
-        await addDoc(collection(db, 'notes'), {
-          ...noteData,
+        const { id, ...fields } = noteData;
+        reportWrite(addDoc(collection(db, 'notes'), {
+          ...fields,
           userId: user.uid,
           createdAt: new Date().toISOString()
-        });
+        }));
       }
     } else {
       // Local storage CRUD
       let updated;
       if (noteData.id) {
-        updated = notes.map(n => n.id === noteData.id ? { ...noteData } : n);
+        updated = notes.map(n => n.id === noteData.id ? { ...n, ...noteData } : n);
       } else {
         const newNote = {
           ...noteData,
@@ -263,22 +275,53 @@ export default function App() {
     }
   };
 
-  const handleDeleteNote = async (noteId) => {
-    if (!window.confirm("Are you sure you want to delete this note?")) return;
-
-    if (isFirebaseConfigured && db && !user.isGuest) {
-      await deleteDoc(doc(db, 'notes', noteId));
-    } else {
-      const updated = notes.filter(n => n.id !== noteId);
-      setNotes(updated);
+  const storeLocal = (change) => {
+    setNotes((current) => {
+      const updated = change(current);
       localStorage.setItem(`notepad_notes_${user.uid}`, JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleDeleteNote = (noteId) => {
+    const removed = notes.find(n => n.id === noteId);
+    if (!removed) return;
+    const cloud = isFirebaseConfigured && db && !user.isGuest;
+    if (cloud) reportWrite(deleteDoc(doc(db, 'notes', noteId)));
+    else storeLocal(current => current.filter(n => n.id !== noteId));
+
+    setToast({
+      message: `Deleted "${removed.title || 'Untitled Note'}"`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        if (cloud) {
+          const { id, ...fields } = removed;
+          reportWrite(setDoc(doc(db, 'notes', id), fields));
+        } else {
+          storeLocal(current => [removed, ...current]);
+        }
+        setToast(null);
+      }
+    });
+  };
+
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      setToast({ message: 'That file is too large. The limit is 500 KB.' });
+      return;
     }
+    const { title, content } = fromMarkdown(await file.text(), file.name);
+    await handleSaveNote({ id: null, title, content, category: 'General', color: 'emerald', date: new Date().toISOString().split('T')[0], pinned: false });
+    setToast({ message: `Imported "${title}"` });
   };
 
   const handleTogglePin = async (note) => {
     const newPinned = !note.pinned;
     if (isFirebaseConfigured && db && !user.isGuest) {
-      await updateDoc(doc(db, 'notes', note.id), { pinned: newPinned });
+      reportWrite(updateDoc(doc(db, 'notes', note.id), { pinned: newPinned }));
     } else {
       const updated = notes.map(n => n.id === note.id ? { ...n, pinned: newPinned } : n);
       setNotes(updated);
@@ -377,6 +420,15 @@ export default function App() {
             </p>
           </div>
 
+          <input ref={importInput} type="file" accept=".md,.markdown,.txt" className="hidden" onChange={handleImport} />
+          <button
+            onClick={() => importInput.current?.click()}
+            className="self-start sm:self-auto sm:ml-auto flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs uppercase tracking-wider"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Import Markdown</span>
+          </button>
+
           <button
             onClick={handleOpenNew}
             className="self-start sm:self-auto flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/30 transition transform active:scale-95"
@@ -388,6 +440,7 @@ export default function App() {
 
         {/* Stats & Filter Bar */}
         <StatsBar
+          synced={Boolean(isFirebaseConfigured && db && !user.isGuest)}
           notes={notes}
           selectedCategory={selectedCategory}
           setSelectedCategory={setSelectedCategory}
@@ -446,7 +499,10 @@ export default function App() {
         onClose={() => setIsNoteModalOpen(false)}
         onSave={handleSaveNote}
         editingNote={editingNote}
+        owner={user.uid}
       />
+
+      {toast && <Toast {...toast} onClose={closeToast} />}
 
     </div>
   );

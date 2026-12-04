@@ -29,3 +29,8 @@ dist-ssr
 .env.production
 
 .vercel
+
+# Java build output
+legacy-desktop-app/build/
+legacy-desktop-app/dist/
+legacy-desktop-app/nbproject/private/

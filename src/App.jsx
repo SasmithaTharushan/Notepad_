@@ -8,6 +8,9 @@ import AuthModal from './components/AuthModal';
 import FirebaseConfigModal from './components/FirebaseConfigModal';
 import { exportAllNotesPDF } from './utils/pdfExport';
 import Toast from './components/Toast';
+import SharedNote from './components/SharedNote';
+import { withHistory, folderNames } from './utils/history';
+import { shareLink, readShared } from './utils/share';
 import { fromMarkdown, MAX_IMPORT_BYTES } from './utils/markdown';
 import { 
   auth, 
@@ -49,14 +52,26 @@ export default function App() {
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [editingNote, setEditingNote] = useState(null);
   const [toast, setToast] = useState(null);
+  const [selectedFolder, setSelectedFolder] = useState('');
+  const [saveState, setSaveState] = useState('');
+  const [shared, setShared] = useState(() => readShared(window.location.hash));
+
+  useEffect(() => {
+    const onHash = () => setShared(readShared(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const closeToast = useCallback(() => setToast(null), []);
   const importInput = useRef(null);
   // Offline, Firestore applies a write locally at once and only settles later, so nothing waits on it.
-  const reportWrite = (promise) =>
-    promise.catch((error) => {
+  const reportWrite = (promise) => {
+    setSaveState(navigator.onLine ? 'Saving…' : 'Saved on this device. It will sync when you are online.');
+    return promise.then(() => setSaveState('Saved')).catch((error) => {
       console.error('Save failed:', error);
+      setSaveState('Not saved');
       setToast({ message: 'That change could not be saved. Check your connection and sign-in.' });
     });
+  };
 
   // Sync dark mode class
   useEffect(() => {
@@ -240,6 +255,10 @@ export default function App() {
   // Note CRUD Handlers
   const handleSaveNote = async (noteData) => {
     if (!user) return;
+    if (noteData.id) {
+      const previous = notes.find(n => n.id === noteData.id);
+      noteData = { ...noteData, history: withHistory(previous, noteData) };
+    }
 
     if (isFirebaseConfigured && db && !user.isGuest) {
       if (noteData.id) {
@@ -271,9 +290,33 @@ export default function App() {
         updated = [newNote, ...notes];
       }
       setNotes(updated);
-      localStorage.setItem(`notepad_notes_${user.uid}`, JSON.stringify(updated));
+      try {
+        localStorage.setItem(`notepad_notes_${user.uid}`, JSON.stringify(updated));
+        setSaveState('Saved on this device');
+      } catch {
+        setSaveState('Not saved');
+        setToast({ message: 'This browser is out of storage space, so that change was not saved.' });
+      }
     }
   };
+
+  const handleShare = async (note) => {
+    const link = shareLink(note);
+    if (!link) {
+      setToast({ message: 'This note is too long for a link. Download it as Markdown or PDF instead.' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setToast({ message: 'Link copied. Anyone who has it can read this copy of the note.' });
+    } catch {
+      setToast({ message: 'The link could not be copied. Allow clipboard access and try again.' });
+    }
+  };
+
+  const folders = folderNames(notes);
+  // A folder disappears with its last note, so fall back to showing everything.
+  const activeFolder = folders.includes(selectedFolder) ? selectedFolder : '';
 
   const storeLocal = (change) => {
     setNotes((current) => {
@@ -347,7 +390,9 @@ export default function App() {
     
     const matchesCat = selectedCategory === 'All' || note.category === selectedCategory;
 
-    return matchesSearch && matchesCat;
+    const matchesFolder = !activeFolder || (note.folder || '').trim() === activeFolder;
+
+    return matchesSearch && matchesCat && matchesFolder;
   }).sort((a, b) => {
     // Pinned notes always come first
     if (a.pinned && !b.pinned) return -1;
@@ -364,6 +409,8 @@ export default function App() {
     }
     return 0;
   });
+
+  if (shared) return <SharedNote note={shared} />;
 
   if (authLoading) {
     return (
@@ -448,6 +495,23 @@ export default function App() {
           setSortBy={setSortBy}
         />
 
+        <div className="flex flex-wrap items-center gap-3 mb-4 text-xs">
+          {folders.length > 0 && (
+            <label className="flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300">
+              Folder
+              <select
+                value={activeFolder}
+                onChange={(e) => setSelectedFolder(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="">All folders</option>
+                {folders.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+          )}
+          <p role="status" className="ml-auto text-slate-500 dark:text-slate-400">{saveState}</p>
+        </div>
+
         {/* Notes Content */}
         {filteredNotes.length === 0 ? (
           <div className="py-20 text-center rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50">
@@ -479,6 +543,7 @@ export default function App() {
                 onEdit={handleOpenEdit}
                 onDelete={handleDeleteNote}
                 onTogglePin={handleTogglePin}
+                onShare={handleShare}
               />
             ))}
           </div>
@@ -500,6 +565,7 @@ export default function App() {
         onSave={handleSaveNote}
         editingNote={editingNote}
         owner={user.uid}
+        folders={folders}
       />
 
       {toast && <Toast {...toast} onClose={closeToast} />}

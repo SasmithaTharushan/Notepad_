@@ -12,7 +12,8 @@ const COLORS = [
   { id: 'rose', name: 'Rose', dot: 'bg-rose-500' },
 ];
 
-export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner }) {
+export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner, folders = [] }) {
+  const [folder, setFolder] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState('General');
@@ -27,6 +28,7 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner 
   useEffect(() => {
     if (editingNote) {
       setTitle(editingNote.title || '');
+      setFolder(editingNote.folder || '');
       setContent(editingNote.content || '');
       setCategory(editingNote.category || 'General');
       setColor(editingNote.color || 'emerald');
@@ -34,6 +36,7 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner 
       setPinned(editingNote.pinned || false);
     } else {
       setTitle('');
+      setFolder('');
       setContent('');
       setCategory('General');
       setColor('emerald');
@@ -72,6 +75,7 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner 
       content: content.trim(),
       category,
       color,
+      folder: folder.trim(),
       date,
       pinned
     });
@@ -222,6 +226,42 @@ export default function NoteModal({ isOpen, onClose, onSave, editingNote, owner 
               </div>
             </div>
           </div>
+
+          <div>
+            <label htmlFor="note-folder" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              Folder (optional)
+            </label>
+            <input
+              id="note-folder"
+              list="note-folders"
+              maxLength={40}
+              placeholder="Type a new name or pick one"
+              value={folder}
+              onChange={(e) => setFolder(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 text-xs"
+            />
+            <datalist id="note-folders">{folders.map((name) => <option key={name} value={name} />)}</datalist>
+          </div>
+
+          {editingNote?.history?.length > 0 && (
+            <details className="text-xs text-slate-600 dark:text-slate-300">
+              <summary className="cursor-pointer font-semibold">Earlier versions ({editingNote.history.length})</summary>
+              <ul className="mt-2 space-y-1">
+                {editingNote.history.map((version, i) => (
+                  <li key={version.savedAt + i} className="flex items-center justify-between gap-3">
+                    <span className="truncate">{new Date(version.savedAt).toLocaleString()} · {version.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => { setTitle(version.title); setContent(version.content); setDirty(true); setPreviewMode(false); }}
+                      className="font-semibold text-emerald-600"
+                    >
+                      Restore
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           {/* Content Area or Preview Mode */}
           <div>

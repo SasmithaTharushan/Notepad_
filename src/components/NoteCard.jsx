@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Pin, Edit2, Trash2, FileDown, FileText, Calendar, Copy, Check } from 'lucide-react';
+import { Pin, Edit2, Trash2, FileDown, FileText, Calendar, Copy, Check, Link2, Folder } from 'lucide-react';
 import { exportSingleNotePDF } from '../utils/pdfExport';
 import { downloadMarkdown } from '../utils/markdown';
 
-export default function NoteCard({ note, onEdit, onDelete, onTogglePin }) {
+export default function NoteCard({ note, onEdit, onDelete, onTogglePin, onShare }) {
   const [copied, setCopied] = useState(false);
 
   const categoryColors = {
@@ -67,6 +67,12 @@ export default function NoteCard({ note, onEdit, onDelete, onTogglePin }) {
           </button>
         </div>
 
+        {note.folder && (
+          <p className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+            <Folder className="w-3 h-3" aria-hidden="true" /> {note.folder}
+          </p>
+        )}
+
         {/* Note Title */}
         <h3 className="font-bold text-base text-slate-800 dark:text-slate-100 line-clamp-2 mb-2 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
           {note.title || "Untitled Document"}
@@ -86,7 +92,16 @@ export default function NoteCard({ note, onEdit, onDelete, onTogglePin }) {
         </div>
 
         {/* Action icons */}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap justify-end items-center gap-1">
+          <button
+            onClick={() => onShare(note)}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+            title="Copy share link"
+            aria-label="Copy share link"
+          >
+            <Link2 className="w-4 h-4" />
+          </button>
+
           <button
             onClick={handleCopy}
             className="p-1.5 rounded-xl text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"

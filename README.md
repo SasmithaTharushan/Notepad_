@@ -53,6 +53,10 @@
 
 ### ✍️ Writing Safety Net
 - **Markdown**: preview formatted notes, import `.md` or `.txt` files, and export any note as Markdown.
+- **Folders**: type a folder name on a note, then filter by it.
+- **Version history**: the last 10 earlier versions of a note can be restored in the editor.
+- **Share a copy**: a link holds a read-only copy of a short note after the `#`; no server stores it, and anyone with the link can read it.
+- **Saved indicator**: shows whether the latest change is saved, waiting to sync, or failed.
 - **Drafts**: unsaved text is kept on the device and restored if the editor closes.
 - **Undo**: a deleted note can be brought back straight away.
 - **Offline**: signed-in notes are cached on the device and sync when the connection returns (the app itself must already be open).

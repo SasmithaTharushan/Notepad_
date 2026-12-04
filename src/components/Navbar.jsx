@@ -54,7 +54,8 @@ export default function Navbar({
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="navbar-search-input"
-              type="text"
+              type="search"
+              aria-label="Search notes"
               placeholder="Search notes by title or content..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -162,7 +163,8 @@ export default function Navbar({
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search notes"
               placeholder="Search notes..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
